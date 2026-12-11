@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>List Them</title>
+<meta name="claude:search" content="List Them is a daily word game: five surprise categories, and you name as many answers as you can before a cartoon bomb's fuse burns down and the screen blows up. Rare answers that few other players think of add more seconds, typos are autocorrected, and the goal is to survive the longest. Bold red game-show board with chunky outlined cards. Includes a five-dollar unlimited mode with endless extra games. Like a daily trivia or category game in the style of a rare-answer quiz.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE  game night: loud, fast, a little cheeky
+   IDEA   a cartoon bomb on a game-show board; rare answers add fuse, common ones barely keep it lit
+   PICTURE the bomb with the countdown inside and a sparking fuse that shrinks in real time
+   COLOUR tomato red with sunburst rays, cream cards with thick ink outlines, spark gold; one palette in both themes
+   TYPE   Bowlby One display + Inter
+   LAYOUT one phone-width column: header, board, bomb, answer box; same column centred on laptop */
+:root{color-scheme:light;--red:#e8452d;--red2:#c9321c;--cream:#fff4de;--cream2:#f6e3bf;--ink:#1c0e09;--mute:#6e584a;--gold:#ffc53d;--line:3px solid var(--ink)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%}
+body{margin:0;background:var(--red);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;position:relative}
+body::before{content:"";position:fixed;inset:-50%;background:repeating-conic-gradient(from 0deg at 50% 40%,rgba(255,255,255,.075) 0 7deg,transparent 7deg 14deg);pointer-events:none;z-index:0}
+button,input{font-family:inherit}
+.disp{font-family:"Bowlby One",Impact,"Arial Black",system-ui,sans-serif;font-weight:400}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{position:relative;z-index:1;max-width:520px;margin:0 auto;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 22px) max(16px,env(safe-area-inset-left,0px))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.logo{display:flex;align-items:center;gap:9px;font-size:18px;line-height:1;color:var(--cream);text-shadow:2px 2px 0 var(--ink)}
+.pills{display:flex;gap:6px}
+.pill{background:var(--ink);color:var(--cream);border-radius:99px;padding:5px 11px;font-weight:800;font-size:13px;white-space:nowrap}
+.pill b{color:var(--gold)}
+.board{background:var(--cream);border:var(--line);border-radius:26px;box-shadow:7px 8px 0 var(--ink);padding:20px 18px 22px;flex:1;display:flex;flex-direction:column}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:58px;border:var(--line);border-radius:18px;background:var(--ink);color:var(--cream);font-weight:900;font-size:18px;cursor:pointer;box-shadow:0 5px 0 var(--ink);transition:transform .07s,box-shadow .07s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn.gold{background:var(--gold);color:var(--ink)}
+.btn.ghost{background:#fff;color:var(--ink)}
+.btn:focus-visible,.inp:focus-visible,.go:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.stack{display:grid;gap:14px;margin-top:auto;padding-top:20px}
+.lab{font-size:13px;font-weight:800;color:var(--mute);margin:18px 0 8px}
+.chip{display:inline-flex;align-items:center;border:2px solid var(--ink);border-radius:99px;padding:4px 11px;font-weight:800;font-size:14px;line-height:1.25;white-space:nowrap}
+.note{font-size:13px;color:var(--mute);text-align:center;margin:12px 0 0}
+</style>
+<div class="app">
+  <header class="top">
+    <div class="logo disp"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="13" cy="17" r="11" fill="#1c0e09" stroke="#fff4de" stroke-width="2"/><path d="M20 8c2-3 5-3 6-6" stroke="#fff4de" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="26" cy="3" r="3" fill="#ffc53d"/></svg>List Them</div>
+    <div class="pills" id="meta"></div>
+  </header>
+  <main class="board" id="board" aria-live="polite"></main>
+</div>
+
+<style>
+.hero{display:grid;justify-items:center;text-align:center}
+h1{font-size:clamp(40px,12vw,58px);line-height:.92;margin:4px 0 10px;text-wrap:balance}
+.lede{font-size:17px;margin:0 0 6px;color:var(--mute);max-width:34ch;text-wrap:pretty}
+.bomb{display:block;width:100%;height:auto;max-height:210px;overflow:visible}
+.tiers{display:grid;gap:7px}
+.trow{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.trow .tdesc{font-size:13px;color:var(--mute);white-space:nowrap}
+.trow .gap{flex:1;border-bottom:2px dotted #d9c39e;margin-bottom:5px}
+.trow b{color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rules{display:grid;gap:8px;margin:4px 0 0;padding:0;list-style:none}
+.rules li{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.rules li span{flex:none;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--cream);display:grid;place-items:center;font-weight:900;font-size:13px;margin-top:1px}
+</style>
+
+<style>
+.rhead{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:14px;color:var(--mute)}
+.dots{display:flex;gap:6px}
+.dots i{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink)}
+.dots i.on{background:var(--gold)}
+.dots i.done{background:var(--ink)}
+.ticket{margin:12px -4px 0;background:var(--ink);color:var(--cream);border-radius:14px;padding:10px 14px 11px;text-align:center;transform:rotate(-1.2deg)}
+.ticket .cat{font-size:clamp(22px,6.6vw,30px);line-height:1.05;margin:0;text-wrap:balance}
+.ticket small{display:block;font-weight:700;font-size:12px;color:var(--gold);margin-top:3px}
+.stage{position:relative;margin:6px 0 4px}
+.stage .bomb{max-height:200px}
+.body{transition:fill .3s}
+.bomb.low .body{animation:throb .5s ease-in-out infinite alternate}
+@keyframes throb{to{fill:#8d1607}}
+.spk{animation:flick .16s infinite alternate;transform-box:fill-box;transform-origin:center}
+@keyframes flick{to{transform:scale(1.3) rotate(30deg)}}
+.bomb.burst .glow{animation:burst .6s ease-out}
+@keyframes burst{0%{r:16}40%{r:42}100%{r:16}}
+.pop{position:absolute;font-weight:900;font-size:22px;pointer-events:none;white-space:nowrap;color:var(--ink);background:var(--gold);border:2px solid var(--ink);border-radius:10px;padding:0 8px;animation:pop 1.1s ease-out forwards}
+@keyframes pop{from{opacity:1;transform:translate(-50%,0) scale(.7)}25%{transform:translate(-50%,-12px) scale(1.1)}to{opacity:0;transform:translate(-50%,-44px) scale(1)}}
+.form{display:flex;gap:8px}
+.inp{flex:1;height:58px;border:var(--line);border-radius:16px;background:#fff;color:var(--ink);font-size:19px;font-weight:700;padding:0 16px;box-shadow:inset 0 3px 0 rgba(0,0,0,.06)}
+.inp::placeholder{color:#a8927f;font-weight:600}
+.inp.shake{animation:shake .32s;border-color:var(--red)}
+@keyframes shake{25%{transform:translateX(-7px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
+.go{width:64px;flex:none;height:58px;border:var(--line);border-radius:16px;background:var(--gold);color:var(--ink);cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 0 var(--ink)}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.fb{min-height:24px;margin:9px 2px 2px;font-weight:800;font-size:15px;line-height:1.3}
+.fb.bad{color:var(--red2)}
+.cnt{display:flex;justify-content:space-between;font-weight:800;font-size:13px;color:var(--mute);margin-top:6px}
+.named{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;margin-top:8px}
+.named .chip{animation:in .25s ease-out}
+@keyframes in{from{transform:scale(.5);opacity:0}}
+@media(max-height:700px){.stage .bomb{max-height:150px}.ticket{padding:7px 12px}}
+</style>
+
+<style>
+.stamp{display:inline-block;border:4px solid var(--ink);border-radius:18px;padding:6px 18px 8px;transform:rotate(-3deg);background:#fff;margin:16px auto 2px;text-align:center}
+.stamp .big{font-size:clamp(58px,18vw,84px);line-height:.95;font-variant-numeric:tabular-nums}
+.stamp small{display:block;font-weight:900;font-size:13px;color:var(--mute)}
+.center{text-align:center}
+.sumrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 0}
+.sumrow div{background:#fff;border:2px solid var(--ink);border-radius:16px;padding:10px 12px}
+.sumrow b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+.sumrow span{font-size:13px;color:var(--mute);font-weight:700}
+.missed{font-size:15px;color:var(--mute);margin:0}
+details{margin-top:8px}
+summary{cursor:pointer;font-weight:800;font-size:14px}
+.allm{font-size:14px;color:var(--mute);margin-top:6px;line-height:1.6}
+.rbars{display:grid;gap:10px}
+.rbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:14px}
+.rbar .t{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbar b{font-variant-numeric:tabular-nums}
+.rbar .m{grid-column:1/-1;height:12px;border-radius:9px;border:2px solid var(--ink);background:#fff;overflow:hidden}
+.rbar .m i{display:block;height:100%;background:var(--gold)}
+.rank{background:var(--ink);color:var(--cream);border-radius:18px;padding:14px 16px;margin-top:16px;font-weight:700}
+.rank b{color:var(--gold)}
+.share{width:100%;min-height:130px;border:2px solid var(--ink);border-radius:14px;padding:10px;font:14px/1.5 ui-monospace,Menlo,monospace;background:#fff;color:var(--ink);margin-top:10px}
+</style>
+<style>
+.link{background:none;border:0;color:var(--ink);font-weight:800;font-size:15px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;margin:14px auto 0;display:block;min-height:44px}
+a.btn{text-decoration:none}
+.pay{background:var(--ink);color:var(--cream);border-radius:22px;padding:22px 20px;margin:14px 0 16px;text-align:center;transform:rotate(-1deg)}
+.pay .price{font-size:72px;line-height:.9;color:var(--gold)}
+.pay .once{font-weight:800;font-size:13px;opacity:.8;margin-top:4px}
+.pay h2{font-size:28px;margin:14px 0 10px;line-height:1.05}
+.perks{list-style:none;margin:0;padding:0;display:grid;gap:8px;text-align:left}
+.perks li{padding-left:28px;position:relative;font-weight:600}
+.perks li::before{content:"";position:absolute;left:0;top:3px;width:18px;height:18px;border-radius:50%;background:var(--gold)}
+.perks li::after{content:"";position:absolute;left:5px;top:7px;width:8px;height:5px;border-left:2.5px solid var(--ink);border-bottom:2.5px solid var(--ink);transform:rotate(-45deg)}
+.note.ok{color:#227a3d;font-weight:800}.note.bad{color:var(--red2);font-weight:800}
+</style>
+<style>
+.boom{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}
+.boom .flash{position:absolute;inset:0;background:radial-gradient(circle at var(--x) var(--y),#fff 0,#fff6c9 12%,#ffc53d 30%,#ff7a1a 55%,rgba(232,69,45,0) 80%);animation:flash 1.3s ease-out forwards}
+@keyframes flash{0%{opacity:0}6%{opacity:1}35%{opacity:.95}100%{opacity:0}}
+.boom .ring{position:absolute;left:var(--x);top:var(--y);width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:14px solid #fff4de;animation:ring .9s ease-out forwards}
+.boom .ring.r2{border-color:#1c0e09;border-width:8px;animation-delay:.08s;opacity:0}
+@keyframes ring{0%{transform:scale(.2);opacity:1}100%{transform:scale(28);opacity:0}}
+.boom .bit{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);background:var(--c);border:2px solid #1c0e09;border-radius:var(--rad);animation:fly 1.1s cubic-bezier(.15,.7,.3,1) forwards}
+@keyframes fly{0%{transform:translate(0,0) rotate(0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(.4);opacity:0}}
+.boom .word{position:absolute;left:50%;top:40%;font-size:clamp(72px,24vw,140px);color:#fff4de;-webkit-text-stroke:5px #1c0e09;paint-order:stroke fill;text-shadow:7px 8px 0 #1c0e09;animation:word 1.4s cubic-bezier(.2,1.6,.4,1) forwards;white-space:nowrap}
+@keyframes word{0%{transform:translate(-50%,-50%) scale(.2) rotate(-14deg);opacity:0}22%{transform:translate(-50%,-50%) scale(1.15) rotate(-6deg);opacity:1}75%{transform:translate(-50%,-50%) scale(1) rotate(-6deg);opacity:1}100%{transform:translate(-50%,-50%) scale(1.05) rotate(-6deg);opacity:0}}
+.app.quake{animation:quake .55s linear}
+@keyframes quake{10%{transform:translate(-10px,6px) rotate(-1deg)}20%{transform:translate(9px,-8px) rotate(1deg)}30%{transform:translate(-8px,-5px)}40%{transform:translate(7px,7px) rotate(.6deg)}55%{transform:translate(-5px,3px)}70%{transform:translate(4px,-3px)}85%{transform:translate(-2px,2px)}100%{transform:none}}
+.board.charred{filter:brightness(.55) sepia(.5);transition:filter .2s}
+@media (prefers-reduced-motion:reduce){.boom .bit,.boom .ring{display:none}}
+</style>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dkey=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const TODAY=dkey(Date.now());
+const GAME=Math.round((new Date(TODAY+'T12:00')-new Date('2026-12-11T12:00'))/864e5)+1;
+const fmt=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const START=15000,CAP=30000,CLEAR=15000,K=20;
+const TIERS=[{n:'Spark',d:'most people said it',s:2,c:'#ffffff',t:'#1c0e09',min:.40,e:'✨'},{n:'Firecracker',d:'a good few said it',s:4,c:'#46b866',t:'#1c0e09',min:.20,e:'🎇'},{n:'Cherry Bomb',d:'not many said it',s:6,c:'#3f86f0',t:'#fff',min:.08,e:'🍒'},{n:'Dynamite',d:'hardly anyone said it',s:9,c:'#8c55e8',t:'#fff',min:.02,e:'🧨'},{n:'Kaboom',d:'almost nobody said it',s:12,c:'#ffc53d',t:'#1c0e09',min:0,e:'💥'}];
+const tierOf=p=>TIERS.findIndex(t=>p>=t.min);
+
+// ---------- UNLIMITED ($5) SETTINGS: paste your Stripe Payment Link here
+const PAY_LINK='';           // e.g. 'https://buy.stripe.com/xxxx'
+const PRICE='$5';
+const UNLOCK_HASH='7d5bcfd7';    // matches the unlock code buyers receive after paying
+const FREE_PRACTICE=1;       // free practice rounds per day
+const fnv=s=>{let h=0x811c9dc5;for(const b of new TextEncoder().encode(s)){h^=b;h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')};
+const codeOk=c=>fnv('listthem:'+String(c).toUpperCase().replace(/[^A-Z0-9]/g,''))===UNLOCK_HASH;
+
+// Lists run roughly from most to least commonly named, which sets the starting rarity estimate.
+// "City~Nickname" marks a team; text after | is extra accepted spellings.
+const CATS=[
+{id:'states',n:'US states',g:'us',raw:'California;Texas;Florida;New York;Alaska;Hawaii;Ohio;Georgia;Washington;Arizona;Nevada;Colorado;Michigan;Illinois;Oregon;Utah;Pennsylvania;New Jersey;Virginia;North Carolina;South Carolina;Tennessee;Kentucky;Alabama;Louisiana;Mississippi;Massachusetts;Montana;Idaho;Wyoming;Oklahoma;Kansas;Nebraska;Iowa;Missouri;Minnesota;Wisconsin;Indiana;Arkansas;New Mexico;Maine;Vermont;New Hampshire;Connecticut;Rhode Island;Delaware;Maryland;West Virginia;North Dakota;South Dakota'},
+{id:'caps',n:'US state capitals',g:'us',raw:'Sacramento;Austin;Tallahassee;Albany;Honolulu;Atlanta;Boston;Denver;Phoenix;Nashville;Juneau;Columbus;Salt Lake City;Richmond;Raleigh;Indianapolis;Springfield;Lansing;Baton Rouge;Olympia;Carson City;Santa Fe;Oklahoma City;Little Rock;Columbia;Montgomery;Jackson;Frankfort;Annapolis;Dover;Trenton;Harrisburg;Hartford;Providence;Montpelier;Concord;Augusta;Charleston;Madison;Saint Paul;Des Moines;Topeka;Lincoln;Jefferson City;Pierre;Bismarck;Helena;Boise;Cheyenne;Salem'},
+{id:'nfl',n:'NFL teams',g:'sport',raw:'Dallas~Cowboys;New England~Patriots|Pats;Green Bay~Packers;Kansas City~Chiefs;Pittsburgh~Steelers;Philadelphia~Eagles;San Francisco~49ers|Niners,Forty Niners;Chicago~Bears;New York~Giants;Las Vegas~Raiders;Miami~Dolphins;Denver~Broncos;Seattle~Seahawks;Baltimore~Ravens;Buffalo~Bills;New York~Jets;Detroit~Lions;Minnesota~Vikings;New Orleans~Saints;Tampa Bay~Buccaneers|Bucs;Atlanta~Falcons;Los Angeles~Rams|LA Rams;Los Angeles~Chargers|LA Chargers;Cincinnati~Bengals;Cleveland~Browns;Indianapolis~Colts;Houston~Texans;Tennessee~Titans;Jacksonville~Jaguars|Jags;Carolina~Panthers;Arizona~Cardinals;Washington~Commanders'},
+{id:'nba',n:'NBA teams',g:'sport',raw:'Los Angeles~Lakers|LA Lakers;Boston~Celtics;Chicago~Bulls;Golden State~Warriors;Miami~Heat;New York~Knicks;San Antonio~Spurs;Cleveland~Cavaliers|Cavs;Dallas~Mavericks|Mavs;Houston~Rockets;Brooklyn~Nets;Phoenix~Suns;Milwaukee~Bucks;Philadelphia~76ers|Sixers;Los Angeles~Clippers|LA Clippers;Oklahoma City~Thunder|OKC;Denver~Nuggets;Toronto~Raptors;Detroit~Pistons;Atlanta~Hawks;Orlando~Magic;Portland~Trail Blazers|Blazers;Utah~Jazz;Minnesota~Timberwolves|Wolves;Sacramento~Kings;Memphis~Grizzlies;New Orleans~Pelicans;Indiana~Pacers;Charlotte~Hornets;Washington~Wizards'},
+{id:'mlb',n:'MLB teams',g:'sport',raw:'New York~Yankees;Boston~Red Sox;Los Angeles~Dodgers|LA Dodgers;Chicago~Cubs;San Francisco~Giants;St. Louis~Cardinals;New York~Mets;Atlanta~Braves;Houston~Astros;Philadelphia~Phillies;Chicago~White Sox;Seattle~Mariners;San Diego~Padres;Toronto~Blue Jays;Detroit~Tigers;Texas~Rangers;Los Angeles~Angels|LA Angels,Anaheim Angels;Baltimore~Orioles;Miami~Marlins;Tampa Bay~Rays;Pittsburgh~Pirates;Cincinnati~Reds;Milwaukee~Brewers;Minnesota~Twins;Kansas City~Royals;Cleveland~Guardians;Colorado~Rockies;Arizona~Diamondbacks|Dbacks;Washington~Nationals|Nats;Oakland~Athletics|As,A\'s'},
+{id:'nhl',n:'NHL teams',g:'sport',raw:'Boston~Bruins;Toronto~Maple Leafs|Leafs;Montreal~Canadiens|Habs;New York~Rangers;Chicago~Blackhawks;Detroit~Red Wings;Pittsburgh~Penguins;Philadelphia~Flyers;Edmonton~Oilers;Tampa Bay~Lightning|Bolts;Colorado~Avalanche|Avs;Washington~Capitals|Caps;Vegas~Golden Knights;Los Angeles~Kings|LA Kings;Anaheim~Ducks;San Jose~Sharks;Dallas~Stars;Florida~Panthers;New York~Islanders;New Jersey~Devils;Calgary~Flames;Vancouver~Canucks;Ottawa~Senators|Sens;Winnipeg~Jets;Minnesota~Wild;St. Louis~Blues;Nashville~Predators|Preds;Carolina~Hurricanes|Canes;Buffalo~Sabres;Columbus~Blue Jackets;Seattle~Kraken;Utah~Mammoth'},
+{id:'europe',n:'Countries in Europe',g:'world',raw:'France;Germany;Italy;Spain;United Kingdom|UK,Britain,Great Britain,England;Portugal;Greece;Ireland;Netherlands|Holland;Belgium;Switzerland;Austria;Sweden;Norway;Denmark;Finland;Iceland;Poland;Russia;Ukraine;Czech Republic|Czechia;Hungary;Romania;Bulgaria;Croatia;Serbia;Slovakia;Slovenia;Bosnia and Herzegovina|Bosnia;Albania;North Macedonia|Macedonia;Montenegro;Kosovo;Moldova;Belarus;Lithuania;Latvia;Estonia;Luxembourg;Monaco;Liechtenstein;Andorra;San Marino;Vatican City|Vatican,Holy See;Malta;Cyprus;Turkey|Turkiye'},
+{id:'africa',n:'Countries in Africa',g:'world',raw:'Egypt;Nigeria;South Africa;Kenya;Morocco;Ethiopia;Ghana;Algeria;Libya;Tunisia;Sudan;South Sudan;Somalia;Uganda;Tanzania;Rwanda;Democratic Republic of the Congo|DRC,DR Congo,Congo Kinshasa;Republic of the Congo|Congo,Congo Brazzaville;Zimbabwe;Zambia;Madagascar;Senegal;Cameroon;Ivory Coast|Cote d Ivoire;Angola;Mozambique;Namibia;Botswana;Mali;Niger;Chad;Burkina Faso;Liberia;Sierra Leone;Guinea;Guinea-Bissau;Equatorial Guinea;Gambia;Benin;Togo;Mauritania;Malawi;Burundi;Eritrea;Djibouti;Gabon;Central African Republic|CAR;Lesotho;Eswatini|Swaziland;Cape Verde|Cabo Verde;Comoros;Mauritius;Seychelles;Sao Tome and Principe|Sao Tome'},
+{id:'asia',n:'Countries in Asia',g:'world',raw:'China;Japan;India;South Korea|Korea;North Korea;Vietnam;Thailand;Philippines;Indonesia;Malaysia;Singapore;Pakistan;Bangladesh;Afghanistan;Iran;Iraq;Saudi Arabia;Israel;Turkey|Turkiye;Russia;Mongolia;Nepal;Sri Lanka;Myanmar|Burma;Cambodia;Laos;Taiwan;Kazakhstan;Uzbekistan;Turkmenistan;Kyrgyzstan;Tajikistan;Syria;Jordan;Lebanon;Yemen;Oman;United Arab Emirates|UAE;Qatar;Kuwait;Bahrain;Bhutan;Maldives;Brunei;East Timor|Timor-Leste;Georgia;Armenia;Azerbaijan;Cyprus;Palestine'},
+{id:'samerica',n:'Countries in South America',g:'world',raw:'Brazil;Argentina;Colombia;Peru;Chile;Venezuela;Ecuador;Bolivia;Uruguay;Paraguay;Guyana;Suriname'},
+{id:'elements',n:'Chemical elements',g:'sci',raw:'Oxygen;Hydrogen;Carbon;Gold;Silver;Iron;Helium;Nitrogen;Copper;Sodium;Calcium;Uranium;Neon;Chlorine;Aluminum|Aluminium;Lead;Zinc;Potassium;Platinum;Mercury;Magnesium;Sulfur|Sulphur;Lithium;Plutonium;Tin;Silicon;Fluorine;Titanium;Nickel;Phosphorus;Argon;Iodine;Cobalt;Radium;Krypton;Xenon;Radon;Boron;Beryllium;Chromium;Manganese;Tungsten;Bromine;Arsenic;Cesium|Caesium;Francium;Barium;Strontium;Rubidium;Polonium;Bismuth;Gallium;Germanium;Selenium;Vanadium;Scandium;Zirconium;Palladium;Cadmium;Antimony;Tellurium;Osmium;Iridium;Thallium;Thorium;Americium;Einsteinium;Nobelium;Curium;Fermium;Californium;Berkelium;Mendelevium;Lawrencium;Neptunium;Protactinium;Actinium;Astatine;Technetium;Promethium;Ruthenium;Rhodium;Molybdenum;Niobium;Yttrium;Hafnium;Tantalum;Rhenium;Indium;Lanthanum;Cerium;Praseodymium;Neodymium;Samarium;Europium;Gadolinium;Terbium;Dysprosium;Holmium;Erbium;Thulium;Ytterbium;Lutetium;Rutherfordium;Dubnium;Seaborgium;Bohrium;Hassium;Meitnerium;Darmstadtium;Roentgenium;Copernicium;Nihonium;Flerovium;Moscovium;Livermorium;Tennessine;Oganesson'},
+{id:'zodiac',n:'Zodiac signs',g:'misc',raw:'Leo;Scorpio;Aries;Gemini;Virgo;Libra;Taurus;Cancer;Pisces;Sagittarius;Capricorn;Aquarius'},
+{id:'ivy',n:'Ivy League schools',g:'misc',raw:'Harvard;Yale;Princeton;Columbia;Brown;Cornell;Dartmouth;University of Pennsylvania|Penn,UPenn'},
+{id:'greek',n:'Greek gods, goddesses and Titans',g:'myth',raw:'Zeus;Poseidon;Hades;Athena;Apollo;Aphrodite;Ares;Hermes;Artemis;Hera;Hephaestus;Demeter;Dionysus|Dionysos;Persephone;Hestia;Eros;Nike;Pan;Gaia|Gaea;Cronus|Kronos,Cronos;Heracles|Hercules;Rhea;Atlas;Prometheus;Uranus|Ouranos;Helios;Selene;Eos;Nyx;Hecate|Hekate;Iris;Nemesis;Hypnos;Thanatos;Morpheus;Tyche;Hyperion;Oceanus;Themis;Mnemosyne;Asclepius|Asklepios;Hebe;Triton;Boreas;Zephyrus;Chaos;Erebus;Tethys'}];
+const CAPS={us:1,sport:1,world:2,misc:1,sci:1,myth:1};
+
+const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/&/g,'and').replace(/\bthe\b/g,'').replace(/\bsaint\b/g,'st').replace(/[^a-z0-9]/g,'');
+for(const c of CATS){
+  const items=c.raw.split(';').map(s=>{const [main,al]=s.split('|');let disp=main,names=[main],city=null;
+    if(main.includes('~')){const [ct,nk]=main.split('~');city=ct;disp=ct+' '+nk;names=[nk,ct+' '+nk]}
+    if(al)names.push(...al.split(','));return{disp,names,city}});
+  const cc={};items.forEach(i=>{if(i.city)cc[i.city]=(cc[i.city]||0)+1});
+  items.forEach(i=>{if(i.city&&cc[i.city]===1)i.names.push(i.city);i.keys=[...new Set(i.names.map(norm))]});
+  c.items=items;
+}
+const CAT=id=>CATS.find(c=>c.id===id);
+function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;const m=a.length,n=b.length,d=[];for(let i=0;i<=m;i++){d[i]=[i];for(let j=1;j<=n;j++)d[i][j]=i?0:j}
+  for(let i=1;i<=m;i++){let lo=1e9;for(let j=1;j<=n;j++){const c=a[i-1]===b[j-1]?0:1;let v=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,d[i-2][j-2]+1);d[i][j]=v;lo=Math.min(lo,v)}if(lo>max)return max+1}return d[m][n]}
+const ph=s=>s.replace(/ph/g,'f').replace(/[qc]/g,'k').replace(/z/g,'s').replace(/y/g,'i').replace(/(.)\1+/g,'$1');
+// Returns {i, fixed}: i is the answer index (-1 if none), fixed is true when a typo was corrected.
+function match(c,input){
+  const n=norm(input);if(!n)return{i:-1};
+  const ex=c.items.findIndex(i=>i.keys.includes(n));if(ex>=0)return{i:ex,fixed:false};
+  if(n.length<3)return{i:-1};
+  // typos: allow about 1 mistake per 4 letters (max 3), and only when one answer is clearly closest
+  const thr=n.length<4?0:Math.min(3,Math.max(1,Math.floor(n.length/4)));
+  // compare both the spelling and how it sounds (doubled letters, c/k/q, ph/f, z/s, y/i)
+  const pn=ph(n);let best=thr+1,hit=[];
+  if(thr)c.items.forEach((it,i)=>{for(const k of it.keys){if(k.length<4)continue;const d=Math.min(lev(n,k,thr),lev(pn,ph(k),thr));if(d<best){best=d;hit=[{i,k}]}else if(d===best)hit.push({i,k})}});
+  if(best<=thr&&hit.length){
+    // ties: same first letter wins, then the more commonly named answer
+    let h=hit.filter(x=>x.k[0]===n[0]);if(!h.length)h=hit;
+    return{i:Math.min(...h.map(x=>x.i)),fixed:true};
+  }
+  // unfinished words: "massachu" -> Massachusetts, if it covers most of one answer only
+  if(n.length>=5){const pre=c.items.map((it,i)=>it.keys.some(k=>k.startsWith(n)&&n.length>=k.length*.6)?i:-1).filter(i=>i>=0);if(pre.length===1)return{i:pre[0],fixed:true}}
+  return{i:-1};
+}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function pickCats(seed,n=5){
+  const r=rng(seed),pool=CATS.map(c=>c.id).sort(()=>0).map(x=>[r(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const used={},out=[];for(const id of pool){const g=CAT(id).g;if((used[g]||0)<CAPS[g]){out.push(id);used[g]=(used[g]||0)+1}if(out.length===n)break}
+  return out;
+}
+const DAILY=pickCats(+TODAY.replace(/-/g,''));
+
+// ---------- saved state (this browser)
+const KEY='los.v1';
+let S={};try{S=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
+S.days=Array.isArray(S.days)?S.days:[];if(!S.today||S.today.date!==TODAY||!Array.isArray(S.today.rounds))S.today={date:TODAY,game:GAME,rounds:[],done:false};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const unlocked=()=>S.unl===true;
+const pracLeft=()=>{if(unlocked())return Infinity;if(!S.prac||S.prac.date!==TODAY)S.prac={date:TODAY,n:0};return Math.max(0,FREE_PRACTICE-S.prac.n)};
+function streak(){const set=new Set(S.days);let n=0,t=Date.now();if(!set.has(dkey(t)))t-=864e5;while(set.has(dkey(t))){n++;t-=864e5}return n}
+
+// ---------- crowd rarity (shared between players when the page runs inside Claude)
+let crowd={},totals=[],me=null,db=null,crowdN=0;
+const prior=(c,i)=>.01+.85*Math.exp(-5*i/CAT(c).items.length);
+function prob(c,i){const cr=crowd[c];const N=cr?cr.N:0,n=cr?(cr.k[i]||0):0;return(n+prior(c,i)*K)/(N+K)}
+async function loadCrowd(){
+  if(!db)return;
+  try{
+    const col=db.collection('plays'),t=()=>new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),10000));
+    let snap;try{snap=await Promise.race([col.where('date','==',TODAY).get(),t()])}catch{snap=await Promise.race([col.get(),t()])}
+    crowd={};totals=[];crowdN=0;
+    for(const d of snap.docs){
+      if(d.id===me)continue;const v=d.data();if(!v||v.date!==TODAY||typeof v.answers!=='object'||!v.answers)continue;
+      crowdN++;if(Number.isFinite(+v.total))totals.push(+v.total);
+      for(const cid of DAILY){const a=v.answers[cid];if(!Array.isArray(a))continue;const cr=crowd[cid]=crowd[cid]||{N:0,k:{}};cr.N++;
+        for(const i of new Set(a.map(Number)))if(Number.isInteger(i)&&i>=0&&i<CAT(cid).items.length)cr.k[i]=(cr.k[i]||0)+1}
+    }
+  }catch{}
+}
+(async()=>{try{const [d,u]=await Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]);if(d&&u){db=d;me=await u.id();await loadCrowd();if(screen==='end')end()}}catch{}})();
+const total=(rs=S.today.rounds)=>rs.reduce((a,r)=>a+(+r.time||0),0);
+async function saveRun(){
+  if(!db||!me)return;
+  const answers={};for(const r of S.today.rounds)answers[r.c]=r.ans.map(a=>a.i);
+  try{await db.doc('plays/'+me).set({date:TODAY,game:GAME,total:total(),answers})}catch{}
+  await loadCrowd();if(screen==='end')end();
+}
+
+// ---------- the bomb
+const FUSE='M222 62 C 238 30, 262 18, 282 34 S 312 74, 334 40';
+function bomb(label){return`<svg class="bomb" id="bomb" viewBox="0 0 360 214" role="img" aria-label="${esc(label)}">
+  <ellipse cx="170" cy="204" rx="88" ry="9" fill="rgba(28,14,9,.16)"/>
+  <path d="${FUSE}" fill="none" stroke="#d9c39e" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 9"/>
+  <path id="fuse" d="${FUSE}" fill="none" stroke="#7a4b2a" stroke-width="7" stroke-linecap="round"/>
+  <g transform="rotate(38 214 70)"><rect x="196" y="56" width="36" height="28" rx="5" fill="#3a2a22" stroke="#1c0e09" stroke-width="3"/><rect x="200" y="60" width="9" height="20" rx="3" fill="#6b5446"/></g>
+  <circle class="body" cx="170" cy="128" r="76" fill="#1c0e09"/>
+  <circle cx="170" cy="128" r="76" fill="none" stroke="#000" stroke-width="3"/>
+  <ellipse cx="136" cy="92" rx="22" ry="13" fill="#fff" opacity=".2" transform="rotate(-30 136 92)"/>
+  <circle cx="122" cy="118" r="5" fill="#fff" opacity=".18"/>
+  <text id="secs" x="170" y="152" text-anchor="middle" class="disp" font-size="68" fill="#fff4de">15</text>
+  <g id="spark" transform="translate(334 40)">
+    <circle class="glow" r="16" fill="#ffc53d" opacity=".35"/>
+    <g class="spk"><path d="M0-16 3-4 15-6 5 1 11 12 0 5-11 12-5 1-15-6-3-4z" fill="#ffc53d" stroke="#ff7a1a" stroke-width="2" stroke-linejoin="round"/><circle r="4" fill="#fff"/></g>
+  </g></svg>`}
+let FL=0;
+function setFuse(frac){
+  const f=$('fuse');if(!f)return;if(!FL)FL=f.getTotalLength();
+  const len=Math.max(0,Math.min(1,frac))*FL;
+  f.style.strokeDasharray=`${len} ${FL}`;
+  const pt=f.getPointAtLength(len);$('spark').setAttribute('transform',`translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+  return pt;
+}
+
+// ---------- screens
+let screen='home',run=null,practice=false;
+const board=$('board');
+function meta(){$('meta').innerHTML=practice?'<span class="pill">Practice</span>':`<span class="pill">#${GAME}</span><span class="pill"><b>${streak()}</b> day streak</span>`}
+const chip=(ti,label)=>{const t=TIERS[ti];return`<span class="chip" style="background:${t.c};color:${t.t}">${esc(label)}</span>`};
+function home(){
+  screen='home';meta();
+  const rs=S.today.rounds,mid=rs.length>0&&!S.today.done;
+  board.innerHTML=`<div class="hero">${bomb('A lit bomb')}<h1 class="disp">List Them</h1>
+  <p class="lede">Five surprise categories. Name answers before the fuse burns out. The rarer the answer, the more time you get.</p></div>
+  <ul class="rules" style="margin-top:14px"><li><span>1</span>Every round starts with 15 seconds. The clock holds 30 at most.</li><li><span>2</span>Typos are fine. Close spellings get autocorrected.</li><li><span>3</span>Name every answer in a category to keep the time left on the clock plus 15 bonus seconds. Your score is total time survived.</li></ul>
+  <div class="lab">The rarer your answer, the bigger the blast</div>
+  <div class="tiers">${TIERS.map((t,i)=>`<div class="trow">${chip(i,t.n)}<span class="tdesc">${t.d}</span><span class="gap"></span><b>+${t.s}s</b></div>`).join('')}</div>
+  <div class="stack"><button class="btn gold" type="button" data-act="play">${mid?`Continue · round ${rs.length+1} of 5`:'Play today’s game'}</button>
+  <button class="btn ghost" type="button" data-act="unl">${unlocked()?'Play unlimited':`Unlimited games · ${PRICE}`}</button></div>
+  ${mid?'<p class="note">A round you leave part-way ends where you left it.</p>':''}`;
+  FL=0;setFuse(.9);
+}
+function startRound(catId,mode){
+  const isPractice=mode!=='daily';
+  screen='round';practice=isPractice;meta();
+  const c=CAT(catId),done=S.today.rounds.length;
+  run={c:catId,clock:START,elapsed:0,ans:[],last:performance.now(),over:false,practice:isPractice,mode};
+  board.innerHTML=`<div class="rhead"><span>${mode==='unl'?`Unlimited · round ${U.rounds.length+1} of 5`:isPractice?'Practice round':`Round ${done+1} of 5`}</span>${mode==='unl'?`<span class="dots" aria-hidden="true">${[0,1,2,3,4].map(i=>`<i class="${i<U.rounds.length?'done':i===U.rounds.length?'on':''}"></i>`).join('')}</span>`:isPractice?'':`<span class="dots" aria-hidden="true">${[0,1,2,3,4].map(i=>`<i class="${i<done?'done':i===done?'on':''}"></i>`).join('')}</span>`}</div>
+  <div class="ticket"><h2 class="cat disp">${esc(c.n)}</h2><small>${c.items.length} possible answers</small></div>
+  <div class="stage" id="stage">${bomb('Seconds left')}</div>
+  <div class="form"><input class="inp" id="inp" placeholder="Type an answer" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Your answer"><button class="go" id="go" type="button" aria-label="Submit answer"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+  <div class="fb" id="fb"></div>
+  <div class="cnt"><span id="count">0 named</span><span>Enter to submit</span></div>
+  <div class="named" id="named"></div>`;
+  FL=0;
+  const inp=$('inp');
+  inp.addEventListener('keydown',e=>{if((e.key==='Enter'||e.keyCode===13)&&!e.isComposing){e.preventDefault();submit()}});
+  $('go').addEventListener('mousedown',e=>e.preventDefault()); // keeps the keyboard open on phones
+  $('go').addEventListener('click',()=>{submit();inp.focus()});
+  inp.focus();
+  if(!isPractice){S.today.rounds.push({c:catId,ans:[],time:0,cleared:false});save()}
+  drawClock();requestAnimationFrame(tick);
+}
+function drawClock(){
+  const el=$('secs');if(!el)return;
+  el.textContent=Math.max(0,Math.ceil(run.clock/1000));
+  $('bomb').classList.toggle('low',run.clock<5000);
+  setFuse(run.clock/CAP);
+}
+let lastSave=0;
+function tick(now){
+  if(!run||run.over)return;
+  const dt=Math.max(0,now-run.last);run.last=now;run.clock-=dt;run.elapsed+=dt;
+  if(run.clock<=0){run.elapsed+=run.clock;run.clock=0;drawClock();endRound(false);return}
+  drawClock();
+  if(!run.practice&&now-lastSave>1000){lastSave=now;persist()}
+  requestAnimationFrame(tick);
+}
+function persist(){const r=S.today.rounds[S.today.rounds.length-1];if(!r)return;r.ans=run.ans.map(a=>({i:a.i,t:a.t}));r.time=Math.round(run.elapsed);save()}
+let fbT;
+function fb(msg,bad){const el=$('fb');if(!el)return;el.textContent=msg;el.className='fb'+(bad?' bad':'');clearTimeout(fbT);fbT=setTimeout(()=>{const e=$('fb');if(e)e.textContent=''},2200)}
+function keepText(){const i=$('inp');i.focus();const L=i.value.length;try{i.setSelectionRange(L,L)}catch{}}
+function shake(){const i=$('inp');i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake')}
+function submit(){
+  if(!run||run.over)return;
+  const inp=$('inp'),v=inp.value.trim();if(!v)return;
+  const c=CAT(run.c),m=match(c,v),i=m.i;
+  // a miss keeps what you typed so you can fix it
+  if(i<0){fb(`“${v}” isn’t on the list`,true);shake();keepText();return}
+  if(run.ans.some(a=>a.i===i)){fb(`Already named ${c.items[i].disp}`,true);shake();keepText();return}
+  const p=prob(run.c,i),t=tierOf(p),T=TIERS[t];
+  run.ans.push({i,t,p});run.clock=Math.min(CAP,run.clock+T.s*1000);
+  inp.value='';
+  const pc=p<.01?'under 1%':Math.round(p*100)+'%';
+  fb(`${m.fixed?'Autocorrected to ':''}${c.items[i].disp} · ${T.n} · ${pc} of players${crowdN>=K?'':' (est.)'}`);
+  const pt=setFuse(run.clock/CAP)||{x:300,y:40},st=$('stage'),pop=document.createElement('span');
+  pop.className='pop';pop.textContent='+'+T.s+'s';pop.style.background=T.c;pop.style.color=T.t;
+  pop.style.left=(pt.x/360*100)+'%';pop.style.top=`calc(${pt.y/214*100}% - 10px)`;st.appendChild(pop);setTimeout(()=>pop.remove(),1100);
+  if(t>=2){const b=$('bomb');b.classList.remove('burst');void b.getBoundingClientRect();b.classList.add('burst')}
+  $('named').insertAdjacentHTML('afterbegin',chip(t,c.items[i].disp));
+  $('count').textContent=`${run.ans.length} of ${c.items.length} named`;
+  drawClock();
+  if(!run.practice)persist();
+  if(run.ans.length===c.items.length)endRound(true);
+}
+function endRound(cleared){
+  run.over=true;$('inp')?.blur();
+  // clearing a category banks the time still on the clock plus the bonus
+  const time=Math.round(run.elapsed+(cleared?run.clock+CLEAR:0));
+  if(run.mode==='unl')U.rounds.push({c:run.c,ans:run.ans.map(a=>({i:a.i,t:a.t})),time,cleared});
+  if(!run.practice){const r=S.today.rounds[S.today.rounds.length-1];r.ans=run.ans.map(a=>({i:a.i,t:a.t}));r.time=time;r.cleared=cleared;
+    if(S.today.rounds.length>=5){S.today.done=true;if(!S.days.includes(TODAY))S.days.push(TODAY)}save()}
+  if(cleared){setTimeout(()=>between(cleared,time),250);return}
+  explode();
+  setTimeout(()=>{board.classList.remove('charred');between(cleared,time)},1450);
+}
+function between(cleared,time){
+  screen='between';
+  const c=CAT(run.c),got=new Set(run.ans.map(a=>a.i));
+  const rare=run.ans.slice().sort((a,b)=>b.t-a.t||a.p-b.p)[0];
+  const missed=c.items.map((it,i)=>({it,i})).filter(x=>!got.has(x.i));
+  const last=!run.practice&&S.today.done,unl=run.mode==='unl',unlLast=unl&&U.rounds.length>=5;
+  board.innerHTML=`<div class="rhead"><span>${unl?`Unlimited · round ${U.rounds.length} of 5`:run.practice?'Practice':`Round ${S.today.rounds.length} of 5`}</span><span>${esc(c.n)}</span></div>
+  <div class="center"><div class="stamp"><div class="big disp">${fmt(time)}</div><small>${cleared?'Cleared it. Time left + 15s bonus':'survived'}</small></div></div>
+  <div class="sumrow"><div><b>${run.ans.length}</b><span>named of ${c.items.length}</span></div><div><b>${rare?esc(TIERS[rare.t].n):'None'}</b><span>biggest blast</span></div></div>
+  ${rare?`<div class="lab">Your biggest blast</div>${chip(rare.t,c.items[rare.i].disp)}`:''}
+  ${missed.length?`<div class="lab">Most common ones you missed</div><p class="missed">${missed.slice(0,5).map(x=>esc(x.it.disp)).join(', ')}</p>
+  <details><summary>See all ${missed.length} you missed</summary><div class="allm">${missed.map(x=>esc(x.it.disp)).join(' · ')}</div></details>`:''}
+  <div class="stack">${unl?`<button class="btn gold" type="button" data-act="${unlLast?'unlres':'unlnext'}">${unlLast?'See this game’s score':`Start round ${U.rounds.length+1}`}</button>`:
+  `<button class="btn gold" type="button" data-act="${run.practice?'practice':last?'results':'next'}">${run.practice?(pracLeft()>0?'Another practice round':`Unlimited · ${PRICE}`):last?'See my results':`Start round ${S.today.rounds.length+1}`}</button>`}
+  ${run.practice&&!unl?`<button class="btn ghost" type="button" data-act="home">${S.today.done?'Back to my results':'Back'}</button>`:''}</div>
+  ${!last&&!run.practice||unl&&!unlLast?'<p class="note">The next category is a surprise. The clock starts as soon as you tap.</p>':''}`;
+  if(last)saveRun();
+}
+// ---------- the explosion when the clock hits zero
+function explode(){
+  const b=$('bomb')?.getBoundingClientRect(),x=b?b.left+b.width*.47:innerWidth/2,y=b?b.top+b.height*.6:innerHeight/2;
+  const o=document.createElement('div');o.className='boom';o.style.setProperty('--x',x+'px');o.style.setProperty('--y',y+'px');o.setAttribute('aria-hidden','true');
+  const cols=['#1c0e09','#ffc53d','#ff7a1a','#fff4de','#e8452d','#7a4b2a'];let bits='';
+  for(let k=0;k<34;k++){const a=Math.random()*Math.PI*2,d=160+Math.random()*Math.max(innerWidth,innerHeight)*.75,sz=8+Math.random()*22;
+    bits+=`<i class="bit" style="--dx:${(Math.cos(a)*d).toFixed(0)}px;--dy:${(Math.sin(a)*d-60).toFixed(0)}px;--rot:${(Math.random()*720-360).toFixed(0)}deg;--s:${sz.toFixed(0)}px;--c:${cols[k%cols.length]};--rad:${k%3?'4px':'50%'};animation-delay:${(Math.random()*.08).toFixed(2)}s"></i>`}
+  o.innerHTML=`<div class="flash"></div><div class="ring"></div><div class="ring r2"></div>${bits}<div class="word disp">BOOM!</div>`;
+  document.body.appendChild(o);setTimeout(()=>o.remove(),1500);
+  setTimeout(()=>{const bm=$('bomb');if(bm)bm.style.visibility='hidden'},90);
+  board.classList.add('charred');const app=document.querySelector('.app');app.classList.remove('quake');void app.offsetWidth;app.classList.add('quake');
+  try{navigator.vibrate?.([120,40,220])}catch{}
+}
+let cd=null;
+function shareTxt(){const rs=S.today.rounds;return`List Them #${GAME}\n💣 Survived ${fmt(total())}\n`+rs.map((r,k)=>`${k+1}. ${r.ans.slice().sort((a,b)=>b.t-a.t).slice(0,8).map(a=>TIERS[a.t]?.e||'').join('')||'·'} ${fmt(r.time)}`).join('\n')}
+function end(){
+  screen='end';practice=false;meta();
+  const rs=S.today.rounds,tot=total(),mx=Math.max(1,...rs.map(r=>r.time));
+  const beat=totals.length?Math.round(totals.filter(t=>t<tot).length/totals.length*100):null;
+  board.innerHTML=`<div class="rhead"><span>Game #${GAME} · ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span><span>Done for today</span></div>
+  <div class="center"><div class="stamp"><div class="big disp">${fmt(tot)}</div><small>total time survived</small></div></div>
+  <div class="rank">${beat==null?(db?'You’re one of the first players today. Check back later to see how you rank.':'Play inside Claude to see how you rank against other players.'):`You outlasted <b>${beat}%</b> of ${totals.length} player${totals.length===1?'':'s'} today.`}</div>
+  <div class="lab">By round</div>
+  <div class="rbars">${rs.map(r=>`<div class="rbar"><span class="t">${esc(CAT(r.c)?.n||'')}${r.cleared?' · cleared':''}</span><b>${fmt(r.time)} · ${r.ans.length} named</b><span class="m"><i style="width:${r.time/mx*100}%"></i></span></div>`).join('')}</div>
+  <div class="stack"><button class="btn gold" type="button" data-act="share">Copy my result</button><button class="btn ghost" type="button" data-act="unl">${unlocked()?'Keep playing · unlimited':`Keep playing · Unlimited ${PRICE}`}</button></div>
+  <button class="link" type="button" data-act="practice">${pracLeft()>0?'Free practice round':'Practice round'}</button>
+  <div id="shareBox"></div><p class="note" id="cd"></p>`;
+  clearInterval(cd);const tc=()=>{const el=$('cd');if(!el){clearInterval(cd);return}const t=new Date(),n=new Date(t);n.setHours(24,0,0,0);const s=Math.floor((n-t)/1000);el.textContent=`Next game in ${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`};tc();cd=setInterval(tc,30000);
+}
+
+let U=null;
+function paywall(why){
+  screen='pay';practice=false;meta();
+  board.innerHTML=`<div class="rhead"><span>${why==='practice'?'You used today’s free practice round':'Unlimited'}</span><button class="link" type="button" data-act="home" style="margin:0">Back</button></div>
+  <div class="pay"><div class="price disp">${PRICE}</div><div class="once">one time · yours to keep</div>
+  <h2 class="disp">List Them Unlimited</h2>
+  <ul class="perks"><li>Play as many games a day as you want, not just the daily</li><li>Unlimited practice rounds</li><li>Every game is 5 fresh random categories</li><li>Track your personal best</li></ul></div>
+  <div class="stack" style="margin-top:0">${PAY_LINK?`<a class="btn gold" href="${esc(PAY_LINK)}" target="_blank" rel="noopener">Buy for ${PRICE}</a>`:`<button class="btn gold" type="button" disabled style="opacity:.55">Buy for ${PRICE}</button><p class="note" style="margin:0">Checkout isn’t connected yet.</p>`}</div>
+  <div class="lab">Already paid? Enter your unlock code</div>
+  <div class="form"><input class="inp" id="code" placeholder="LIST-XXXXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Unlock code"><button class="go" type="button" data-act="unlock" aria-label="Unlock">OK</button></div>
+  <p class="note" id="codeMsg">You get the code on the checkout confirmation page.</p>`;
+  $('code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();board.querySelector('[data-act=unlock]').click()}});
+}
+function unlEnd(){
+  screen='unlend';
+  const tot=U.rounds.reduce((a,r)=>a+r.time,0),best=Math.max(S.best||0,tot),isBest=tot>=best&&tot>0;S.best=best;save();
+  const mx=Math.max(1,...U.rounds.map(r=>r.time));
+  board.innerHTML=`<div class="rhead"><span>Unlimited game</span><span>Best ${fmt(best)}</span></div>
+  <div class="center"><div class="stamp"><div class="big disp">${fmt(tot)}</div><small>${isBest?'New personal best':'total time survived'}</small></div></div>
+  <div class="lab">By round</div>
+  <div class="rbars">${U.rounds.map(r=>`<div class="rbar"><span class="t">${esc(CAT(r.c).n)}${r.cleared?' · cleared':''}</span><b>${fmt(r.time)} · ${r.ans.length} named</b><span class="m"><i style="width:${r.time/mx*100}%"></i></span></div>`).join('')}</div>
+  <div class="stack"><button class="btn gold" type="button" data-act="unl">Play another game</button><button class="btn ghost" type="button" data-act="home">${S.today.done?'Back to today’s results':'Back to the daily game'}</button></div>`;
+}
+
+board.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='play'||a==='next'){const n=S.today.rounds.length;if(n>=5){end();return}startRound(DAILY[n],'daily')}
+  else if(a==='practice'){if(pracLeft()<=0){paywall('practice');return}if(!unlocked()){S.prac.n++;save()}const ids=CATS.map(c=>c.id).filter(id=>id!==run?.c);startRound(ids[Math.floor(Math.random()*ids.length)],'practice')}
+  else if(a==='unl'){if(!unlocked()){paywall('unl');return}U={cats:pickCats(Math.floor(Math.random()*1e9)),rounds:[]};startRound(U.cats[0],'unl')}
+  else if(a==='unlnext')startRound(U.cats[U.rounds.length],'unl');
+  else if(a==='unlres')unlEnd();
+  else if(a==='unlock'){const v=$('code').value;if(codeOk(v)){S.unl=true;save();$('codeMsg').textContent='Unlocked. Enjoy unlimited games.';$('codeMsg').className='note ok';setTimeout(()=>{U={cats:pickCats(Math.floor(Math.random()*1e9)),rounds:[]};startRound(U.cats[0],'unl')},700)}else{$('codeMsg').textContent='That code didn’t work. Check it and try again.';$('codeMsg').className='note bad'}}
+  else if(a==='home'){practice=false;S.today.done?end():home()}
+  else if(a==='results')end();
+  else if(a==='share'){const txt=shareTxt();try{await navigator.clipboard.writeText(txt);b.textContent='Copied. Paste it in the group chat'}catch{$('shareBox').innerHTML=`<textarea class="share" readonly aria-label="Your result">${esc(txt)}</textarea>`;const ta=$('shareBox').querySelector('textarea');ta.focus();ta.select();b.textContent='Select and copy the text below'}}
+});
+S.today.done?end():home();
+}
+</script>
+</body>
+</html>
