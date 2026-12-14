@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>List Them</title>
-<meta name="claude:search" content="List Them is a daily word game: five surprise categories, and you name as many answers as you can before a cartoon bomb's fuse burns down and the screen blows up. Rare answers that few other players think of add more seconds, typos are autocorrected, and the goal is to survive the longest. Bold red game-show board with chunky outlined cards. Includes a five-dollar unlimited mode with endless extra games. Like a daily trivia or category game in the style of a rare-answer quiz.">
+<meta name="claude:search" content="List Them is a daily word game: five surprise categories, and you name as many answers as you can before a cartoon bomb's fuse burns down and the screen blows up. Rare answers that few other players think of add more seconds, typos are autocorrected, and every answer scores points, rarer answers score more, and players see what percent of today's players they beat. Bold red game-show board with chunky outlined cards. Includes a five-dollar unlimited mode with endless extra games. Like a daily trivia or category game in the style of a rare-answer quiz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -123,6 +123,14 @@ summary{cursor:pointer;font-weight:800;font-size:14px}
 .rbar .m i{display:block;height:100%;background:var(--gold)}
 .rank{background:var(--ink);color:var(--cream);border-radius:18px;padding:14px 16px;margin-top:16px;font-weight:700}
 .rank b{color:var(--gold)}
+.rank .pc{font-family:"Bowlby One",Impact,sans-serif;font-size:24px;line-height:1.1;font-weight:400}
+.rank .pcs{font-size:13px;opacity:.75;margin-top:2px}
+.histo{display:flex;align-items:flex-end;gap:4px;height:64px;margin-top:12px}
+.histo i{flex:1;background:rgba(255,244,222,.28);border-radius:4px 4px 1px 1px}
+.histo i.me{background:var(--gold)}
+.hax{display:flex;justify-content:space-between;font-size:11px;opacity:.6;margin-top:4px}
+.unl{height:10px;border-radius:9px;background:rgba(255,244,222,.2);margin-top:10px;overflow:hidden}
+.unl i{display:block;height:100%;background:var(--gold)}
 .share{width:100%;min-height:130px;border:2px solid var(--ink);border-radius:14px;padding:10px;font:14px/1.5 ui-monospace,Menlo,monospace;background:#fff;color:var(--ink);margin-top:10px}
 </style>
 <style>
@@ -163,8 +171,9 @@ const dkey=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth(
 const TODAY=dkey(Date.now());
 const GAME=Math.round((new Date(TODAY+'T12:00')-new Date('2026-12-11T12:00'))/864e5)+1;
 const fmt=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const START=15000,CAP=30000,CLEAR=15000,K=20;
-const TIERS=[{n:'Spark',d:'most people said it',s:2,c:'#ffffff',t:'#1c0e09',min:.40,e:'✨'},{n:'Firecracker',d:'a good few said it',s:4,c:'#46b866',t:'#1c0e09',min:.20,e:'🎇'},{n:'Cherry Bomb',d:'not many said it',s:6,c:'#3f86f0',t:'#fff',min:.08,e:'🍒'},{n:'Dynamite',d:'hardly anyone said it',s:9,c:'#8c55e8',t:'#fff',min:.02,e:'🧨'},{n:'Kaboom',d:'almost nobody said it',s:12,c:'#ffc53d',t:'#1c0e09',min:0,e:'💥'}];
+const START=15000,CAP=30000,CLEAR=15000,K=20,CLEAR_PTS=1000,RANK_MIN=5;
+const pts=n=>Math.round(n).toLocaleString('en-US');
+const TIERS=[{n:'Spark',p:100,d:'most people said it',s:2,c:'#ffffff',t:'#1c0e09',min:.40,e:'✨'},{n:'Firecracker',p:250,d:'a good few said it',s:4,c:'#46b866',t:'#1c0e09',min:.20,e:'🎇'},{n:'Cherry Bomb',p:400,d:'not many said it',s:6,c:'#3f86f0',t:'#fff',min:.08,e:'🍒'},{n:'Dynamite',p:650,d:'hardly anyone said it',s:9,c:'#8c55e8',t:'#fff',min:.02,e:'🧨'},{n:'Kaboom',p:1000,d:'almost nobody said it',s:12,c:'#ffc53d',t:'#1c0e09',min:0,e:'💥'}];
 const tierOf=p=>TIERS.findIndex(t=>p>=t.min);
 
 // ---------- UNLIMITED ($5) SETTINGS: paste your Stripe Payment Link here
@@ -243,30 +252,53 @@ const unlocked=()=>S.unl===true;
 const pracLeft=()=>{if(unlocked())return Infinity;if(!S.prac||S.prac.date!==TODAY)S.prac={date:TODAY,n:0};return Math.max(0,FREE_PRACTICE-S.prac.n)};
 function streak(){const set=new Set(S.days);let n=0,t=Date.now();if(!set.has(dkey(t)))t-=864e5;while(set.has(dkey(t))){n++;t-=864e5}return n}
 
-// ---------- crowd rarity (shared between players when the page runs inside Claude)
-let crowd={},totals=[],me=null,db=null,crowdN=0;
+// ---------- SHARED SCORES ON YOUR OWN WEBSITE: paste your free Supabase project URL and publishable (anon) key
+const SUPABASE_URL='https://uxpiglathtrmyrkubasv.supabase.co';
+const SUPABASE_KEY='sb_publishable_eE-rGfIlry_Ja1WZCoO2kg_RS5bDlw6';   // publishable key: safe to be public, the table's rules limit what it can do
+
+// ---------- crowd rarity and rankings (Claude's database inside Claude, Supabase on the website)
+let crowd={},totals=[],me=null,db=null,crowdN=0,online=false;
+const SB=!!(SUPABASE_URL&&SUPABASE_KEY);
+const sbH={apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'};
+function pid(){try{let id=localStorage.getItem('lt.player');if(!id){id=(crypto.randomUUID?.()||String(Math.random()).slice(2)+Date.now());localStorage.setItem('lt.player',id)}return id}catch{return 'anon'}}
 const prior=(c,i)=>.01+.85*Math.exp(-5*i/CAT(c).items.length);
 function prob(c,i){const cr=crowd[c];const N=cr?cr.N:0,n=cr?(cr.k[i]||0):0;return(n+prior(c,i)*K)/(N+K)}
+const timeout=()=>new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),10000));
+function tally(rows){
+  crowd={};totals=[];crowdN=0;
+  for(const v of rows){
+    if(!v||typeof v.answers!=='object'||!v.answers)continue;
+    crowdN++;if(Number.isFinite(+v.score))totals.push(+v.score);
+    for(const cid of DAILY){const a=v.answers[cid];if(!Array.isArray(a))continue;const cr=crowd[cid]=crowd[cid]||{N:0,k:{}};cr.N++;
+      for(const i of new Set(a.map(Number)))if(Number.isInteger(i)&&i>=0&&i<CAT(cid).items.length)cr.k[i]=(cr.k[i]||0)+1}
+  }
+}
 async function loadCrowd(){
-  if(!db)return;
   try{
-    const col=db.collection('plays'),t=()=>new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),10000));
-    let snap;try{snap=await Promise.race([col.where('date','==',TODAY).get(),t()])}catch{snap=await Promise.race([col.get(),t()])}
-    crowd={};totals=[];crowdN=0;
-    for(const d of snap.docs){
-      if(d.id===me)continue;const v=d.data();if(!v||v.date!==TODAY||typeof v.answers!=='object'||!v.answers)continue;
-      crowdN++;if(Number.isFinite(+v.total))totals.push(+v.total);
-      for(const cid of DAILY){const a=v.answers[cid];if(!Array.isArray(a))continue;const cr=crowd[cid]=crowd[cid]||{N:0,k:{}};cr.N++;
-        for(const i of new Set(a.map(Number)))if(Number.isInteger(i)&&i>=0&&i<CAT(cid).items.length)cr.k[i]=(cr.k[i]||0)+1}
+    if(db){
+      const col=db.collection('plays');let snap;
+      try{snap=await Promise.race([col.where('date','==',TODAY).get(),timeout()])}catch{snap=await Promise.race([col.get(),timeout()])}
+      tally(snap.docs.filter(d=>d.id!==me).map(d=>d.data()).filter(v=>v&&v.date===TODAY&&Number.isFinite(+v.score)));online=true;
+    }else if(SB){
+      const res=await Promise.race([fetch(`${SUPABASE_URL}/rest/v1/plays?day=eq.${TODAY}&select=player,score,answers&limit=10000`,{headers:sbH}),timeout()]);
+      if(!res.ok)throw new Error('load');const rows=await res.json();
+      tally((Array.isArray(rows)?rows:[]).filter(v=>v.player!==pid()));online=true;
     }
   }catch{}
 }
-(async()=>{try{const [d,u]=await Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]);if(d&&u){db=d;me=await u.id();await loadCrowd();if(screen==='end')end()}}catch{}})();
-const total=(rs=S.today.rounds)=>rs.reduce((a,r)=>a+(+r.time||0),0);
+(async()=>{try{
+  if(window.claude?.use){const [d,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);if(d&&u){db=d;me=await u.id();await loadCrowd();if(screen==='end')end();return}}
+  if(SB){me=pid();await loadCrowd();if(screen==='end')end()}
+}catch{}})();
+// points: each answer scores by rarity, clearing a category adds a bonus
+const rPts=r=>Number.isFinite(r.pts)?r.pts:(r.ans||[]).reduce((a,x)=>a+(TIERS[x.t]?.p||0),0)+(r.cleared?CLEAR_PTS:0);
+const total=(rs=S.today.rounds)=>rs.reduce((a,r)=>a+rPts(r),0);
 async function saveRun(){
-  if(!db||!me)return;
   const answers={};for(const r of S.today.rounds)answers[r.c]=r.ans.map(a=>a.i);
-  try{await db.doc('plays/'+me).set({date:TODAY,game:GAME,total:total(),answers})}catch{}
+  try{
+    if(db&&me)await db.doc('plays/'+me).set({date:TODAY,game:GAME,score:total(),answers});
+    else if(SB)await fetch(`${SUPABASE_URL}/rest/v1/plays`,{method:'POST',headers:{...sbH,Prefer:'return=minimal'},body:JSON.stringify({day:TODAY,game:GAME,player:pid(),score:total(),answers})});
+  }catch{}
   await loadCrowd();if(screen==='end')end();
 }
 
@@ -305,9 +337,9 @@ function home(){
   const rs=S.today.rounds,mid=rs.length>0&&!S.today.done;
   board.innerHTML=`<div class="hero">${bomb('A lit bomb')}<h1 class="disp">List Them</h1>
   <p class="lede">Five surprise categories. Name answers before the fuse burns out. The rarer the answer, the more time you get.</p></div>
-  <ul class="rules" style="margin-top:14px"><li><span>1</span>Every round starts with 15 seconds. The clock holds 30 at most.</li><li><span>2</span>Typos are fine. Close spellings get autocorrected.</li><li><span>3</span>Name every answer in a category to keep the time left on the clock plus 15 bonus seconds. Your score is total time survived.</li></ul>
-  <div class="lab">The rarer your answer, the bigger the blast</div>
-  <div class="tiers">${TIERS.map((t,i)=>`<div class="trow">${chip(i,t.n)}<span class="tdesc">${t.d}</span><span class="gap"></span><b>+${t.s}s</b></div>`).join('')}</div>
+  <ul class="rules" style="margin-top:14px"><li><span>1</span>Every round starts with 15 seconds. The clock holds 30 at most.</li><li><span>2</span>Typos are fine. Close spellings get autocorrected.</li><li><span>3</span>Every answer scores points. Rare answers score more and add more time. Name every answer in a category for a 1,000 point bonus.</li></ul>
+  <div class="lab">The rarer your answer, the bigger the blast (points · time)</div>
+  <div class="tiers">${TIERS.map((t,i)=>`<div class="trow">${chip(i,t.n)}<span class="tdesc">${t.d}</span><span class="gap"></span><b>${pts(t.p)} · +${t.s}s</b></div>`).join('')}</div>
   <div class="stack"><button class="btn gold" type="button" data-act="play">${mid?`Continue · round ${rs.length+1} of 5`:'Play today’s game'}</button>
   <button class="btn ghost" type="button" data-act="unl">${unlocked()?'Play unlimited':`Unlimited games · ${PRICE}`}</button></div>
   ${mid?'<p class="note">A round you leave part-way ends where you left it.</p>':''}`;
@@ -323,7 +355,7 @@ function startRound(catId,mode){
   <div class="stage" id="stage">${bomb('Seconds left')}</div>
   <div class="form"><input class="inp" id="inp" placeholder="Type an answer" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Your answer"><button class="go" id="go" type="button" aria-label="Submit answer"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
   <div class="fb" id="fb"></div>
-  <div class="cnt"><span id="count">0 named</span><span>Enter to submit</span></div>
+  <div class="cnt"><span id="count">0 named</span><span id="rpts">0 pts</span></div>
   <div class="named" id="named"></div>`;
   FL=0;
   const inp=$('inp');
@@ -349,7 +381,7 @@ function tick(now){
   if(!run.practice&&now-lastSave>1000){lastSave=now;persist()}
   requestAnimationFrame(tick);
 }
-function persist(){const r=S.today.rounds[S.today.rounds.length-1];if(!r)return;r.ans=run.ans.map(a=>({i:a.i,t:a.t}));r.time=Math.round(run.elapsed);save()}
+function persist(){const r=S.today.rounds[S.today.rounds.length-1];if(!r)return;r.ans=run.ans.map(a=>({i:a.i,t:a.t}));r.time=Math.round(run.elapsed);r.pts=run.pts||0;save()}
 let fbT;
 function fb(msg,bad){const el=$('fb');if(!el)return;el.textContent=msg;el.className='fb'+(bad?' bad':'');clearTimeout(fbT);fbT=setTimeout(()=>{const e=$('fb');if(e)e.textContent=''},2200)}
 function keepText(){const i=$('inp');i.focus();const L=i.value.length;try{i.setSelectionRange(L,L)}catch{}}
@@ -362,16 +394,16 @@ function submit(){
   if(i<0){fb(`“${v}” isn’t on the list`,true);shake();keepText();return}
   if(run.ans.some(a=>a.i===i)){fb(`Already named ${c.items[i].disp}`,true);shake();keepText();return}
   const p=prob(run.c,i),t=tierOf(p),T=TIERS[t];
-  run.ans.push({i,t,p});run.clock=Math.min(CAP,run.clock+T.s*1000);
+  run.ans.push({i,t,p});run.pts=(run.pts||0)+T.p;run.clock=Math.min(CAP,run.clock+T.s*1000);
   inp.value='';
   const pc=p<.01?'under 1%':Math.round(p*100)+'%';
-  fb(`${m.fixed?'Autocorrected to ':''}${c.items[i].disp} · ${T.n} · ${pc} of players${crowdN>=K?'':' (est.)'}`);
+  fb(`${m.fixed?'Autocorrected to ':''}${c.items[i].disp} · ${T.n} +${pts(T.p)} · ${pc} of players${crowdN>=K?'':' (est.)'}`);
   const pt=setFuse(run.clock/CAP)||{x:300,y:40},st=$('stage'),pop=document.createElement('span');
   pop.className='pop';pop.textContent='+'+T.s+'s';pop.style.background=T.c;pop.style.color=T.t;
   pop.style.left=(pt.x/360*100)+'%';pop.style.top=`calc(${pt.y/214*100}% - 10px)`;st.appendChild(pop);setTimeout(()=>pop.remove(),1100);
   if(t>=2){const b=$('bomb');b.classList.remove('burst');void b.getBoundingClientRect();b.classList.add('burst')}
   $('named').insertAdjacentHTML('afterbegin',chip(t,c.items[i].disp));
-  $('count').textContent=`${run.ans.length} of ${c.items.length} named`;
+  $('count').textContent=`${run.ans.length} of ${c.items.length} named`;$('rpts').textContent=`${pts(run.pts)} pts`;
   drawClock();
   if(!run.practice)persist();
   if(run.ans.length===c.items.length)endRound(true);
@@ -379,22 +411,23 @@ function submit(){
 function endRound(cleared){
   run.over=true;$('inp')?.blur();
   // clearing a category banks the time still on the clock plus the bonus
-  const time=Math.round(run.elapsed+(cleared?run.clock+CLEAR:0));
-  if(run.mode==='unl')U.rounds.push({c:run.c,ans:run.ans.map(a=>({i:a.i,t:a.t})),time,cleared});
-  if(!run.practice){const r=S.today.rounds[S.today.rounds.length-1];r.ans=run.ans.map(a=>({i:a.i,t:a.t}));r.time=time;r.cleared=cleared;
+  const time=Math.round(run.elapsed+(cleared?run.clock+CLEAR:0)),score=(run.pts||0)+(cleared?CLEAR_PTS:0);
+  if(run.mode==='unl')U.rounds.push({c:run.c,ans:run.ans.map(a=>({i:a.i,t:a.t})),time,cleared,pts:score});
+  if(!run.practice){const r=S.today.rounds[S.today.rounds.length-1];r.ans=run.ans.map(a=>({i:a.i,t:a.t}));r.time=time;r.cleared=cleared;r.pts=score;
     if(S.today.rounds.length>=5){S.today.done=true;if(!S.days.includes(TODAY))S.days.push(TODAY)}save()}
   if(cleared){setTimeout(()=>between(cleared,time),250);return}
   explode();
   setTimeout(()=>{board.classList.remove('charred');between(cleared,time)},1450);
 }
 function between(cleared,time){
+  const rp=(run.pts||0)+(cleared?CLEAR_PTS:0);
   screen='between';
   const c=CAT(run.c),got=new Set(run.ans.map(a=>a.i));
   const rare=run.ans.slice().sort((a,b)=>b.t-a.t||a.p-b.p)[0];
   const missed=c.items.map((it,i)=>({it,i})).filter(x=>!got.has(x.i));
   const last=!run.practice&&S.today.done,unl=run.mode==='unl',unlLast=unl&&U.rounds.length>=5;
   board.innerHTML=`<div class="rhead"><span>${unl?`Unlimited · round ${U.rounds.length} of 5`:run.practice?'Practice':`Round ${S.today.rounds.length} of 5`}</span><span>${esc(c.n)}</span></div>
-  <div class="center"><div class="stamp"><div class="big disp">${fmt(time)}</div><small>${cleared?'Cleared it. Time left + 15s bonus':'survived'}</small></div></div>
+  <div class="center"><div class="stamp"><div class="big disp">${pts(rp)}</div><small>${cleared?'points · cleared it, +1,000 bonus':'points this round'}</small></div></div>
   <div class="sumrow"><div><b>${run.ans.length}</b><span>named of ${c.items.length}</span></div><div><b>${rare?esc(TIERS[rare.t].n):'None'}</b><span>biggest blast</span></div></div>
   ${rare?`<div class="lab">Your biggest blast</div>${chip(rare.t,c.items[rare.i].disp)}`:''}
   ${missed.length?`<div class="lab">Most common ones you missed</div><p class="missed">${missed.slice(0,5).map(x=>esc(x.it.disp)).join(', ')}</p>
@@ -419,16 +452,24 @@ function explode(){
   try{navigator.vibrate?.([120,40,220])}catch{}
 }
 let cd=null;
-function shareTxt(){const rs=S.today.rounds;return`List Them #${GAME}\n💣 Survived ${fmt(total())}\n`+rs.map((r,k)=>`${k+1}. ${r.ans.slice().sort((a,b)=>b.t-a.t).slice(0,8).map(a=>TIERS[a.t]?.e||'').join('')||'·'} ${fmt(r.time)}`).join('\n')}
+// percent of today's other players you beat (ties count half), once enough people have played
+function rankPct(score){const n=totals.length;if(n+1<RANK_MIN)return null;const lo=totals.filter(t=>t<score).length,eq=totals.filter(t=>t===score).length;return Math.round((lo+eq/2)/n*100)}
+function shareTxt(){const rs=S.today.rounds,pc=rankPct(total());return`List Them #${GAME}\n💣 ${pts(total())} pts${pc!=null?` · better than ${pc}%`:''}\n`+rs.map((r,k)=>`${k+1}. ${r.ans.slice().sort((a,b)=>b.t-a.t).slice(0,8).map(a=>TIERS[a.t]?.e||'').join('')||'·'} ${pts(rPts(r))}`).join('\n')}
+function histo(score){
+  const all=[...totals,score],mx=Math.max(...all,1),B=10,bins=Array(B).fill(0);
+  const bi=v=>Math.min(B-1,Math.floor(v/mx*B));totals.forEach(v=>bins[bi(v)]++);const mine=bi(score),top=Math.max(1,...bins,1);
+  return`<div class="histo" aria-hidden="true">${bins.map((n,i)=>`<i class="${i===mine?'me':''}" style="height:${Math.max(6,n/top*100)}%"></i>`).join('')}</div><div class="hax"><span>0</span><span>${pts(mx)} pts</span></div>`;
+}
 function end(){
   screen='end';practice=false;meta();
-  const rs=S.today.rounds,tot=total(),mx=Math.max(1,...rs.map(r=>r.time));
-  const beat=totals.length?Math.round(totals.filter(t=>t<tot).length/totals.length*100):null;
+  const rs=S.today.rounds,tot=total(),mx=Math.max(1,...rs.map(rPts)),pc=rankPct(tot),players=totals.length+1;
   board.innerHTML=`<div class="rhead"><span>Game #${GAME} · ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span><span>Done for today</span></div>
-  <div class="center"><div class="stamp"><div class="big disp">${fmt(tot)}</div><small>total time survived</small></div></div>
-  <div class="rank">${beat==null?(db?'You’re one of the first players today. Check back later to see how you rank.':'Play inside Claude to see how you rank against other players.'):`You outlasted <b>${beat}%</b> of ${totals.length} player${totals.length===1?'':'s'} today.`}</div>
+  <div class="center"><div class="stamp"><div class="big disp">${pts(tot)}</div><small>points today</small></div></div>
+  <div class="rank">${pc!=null?`<div class="pc">Better than <b>${pc}%</b> of players</div><div class="pcs">${players} people played today</div>${histo(tot)}`:
+    online?`<div class="pc">Rankings unlock at ${RANK_MIN} players</div><div class="pcs">${players} of ${RANK_MIN} have played today. Check back soon.</div><div class="unl"><i style="width:${players/RANK_MIN*100}%"></i></div>`:
+    `<div class="pc">Rankings aren’t connected yet</div><div class="pcs">Your score still counts toward your streak.</div>`}</div>
   <div class="lab">By round</div>
-  <div class="rbars">${rs.map(r=>`<div class="rbar"><span class="t">${esc(CAT(r.c)?.n||'')}${r.cleared?' · cleared':''}</span><b>${fmt(r.time)} · ${r.ans.length} named</b><span class="m"><i style="width:${r.time/mx*100}%"></i></span></div>`).join('')}</div>
+  <div class="rbars">${rs.map(r=>`<div class="rbar"><span class="t">${esc(CAT(r.c)?.n||'')}${r.cleared?' · cleared':''}</span><b>${pts(rPts(r))} pts · ${r.ans.length} named</b><span class="m"><i style="width:${rPts(r)/mx*100}%"></i></span></div>`).join('')}</div>
   <div class="stack"><button class="btn gold" type="button" data-act="share">Copy my result</button><button class="btn ghost" type="button" data-act="unl">${unlocked()?'Keep playing · unlimited':`Keep playing · Unlimited ${PRICE}`}</button></div>
   <button class="link" type="button" data-act="practice">${pracLeft()>0?'Free practice round':'Practice round'}</button>
   <div id="shareBox"></div><p class="note" id="cd"></p>`;
@@ -450,12 +491,12 @@ function paywall(why){
 }
 function unlEnd(){
   screen='unlend';
-  const tot=U.rounds.reduce((a,r)=>a+r.time,0),best=Math.max(S.best||0,tot),isBest=tot>=best&&tot>0;S.best=best;save();
-  const mx=Math.max(1,...U.rounds.map(r=>r.time));
-  board.innerHTML=`<div class="rhead"><span>Unlimited game</span><span>Best ${fmt(best)}</span></div>
-  <div class="center"><div class="stamp"><div class="big disp">${fmt(tot)}</div><small>${isBest?'New personal best':'total time survived'}</small></div></div>
+  const tot=U.rounds.reduce((a,r)=>a+rPts(r),0),best=Math.max(S.bestPts||0,tot),isBest=tot>=best&&tot>0;S.bestPts=best;save();
+  const mx=Math.max(1,...U.rounds.map(rPts));
+  board.innerHTML=`<div class="rhead"><span>Unlimited game</span><span>Best ${pts(best)} pts</span></div>
+  <div class="center"><div class="stamp"><div class="big disp">${pts(tot)}</div><small>${isBest?'points · new personal best':'points'}</small></div></div>
   <div class="lab">By round</div>
-  <div class="rbars">${U.rounds.map(r=>`<div class="rbar"><span class="t">${esc(CAT(r.c).n)}${r.cleared?' · cleared':''}</span><b>${fmt(r.time)} · ${r.ans.length} named</b><span class="m"><i style="width:${r.time/mx*100}%"></i></span></div>`).join('')}</div>
+  <div class="rbars">${U.rounds.map(r=>`<div class="rbar"><span class="t">${esc(CAT(r.c).n)}${r.cleared?' · cleared':''}</span><b>${pts(rPts(r))} pts · ${r.ans.length} named</b><span class="m"><i style="width:${rPts(r)/mx*100}%"></i></span></div>`).join('')}</div>
   <div class="stack"><button class="btn gold" type="button" data-act="unl">Play another game</button><button class="btn ghost" type="button" data-act="home">${S.today.done?'Back to today’s results':'Back to the daily game'}</button></div>`;
 }
 
